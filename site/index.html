@@ -4,46 +4,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>세대별 관심사 | 오늘의 한국 트렌드</title>
-  <meta name="description" content="20대, 30대, 40대가 무엇에 관심을 갖는지 숫자로 보는 일일 리포트">
+  <meta name="color-scheme" content="light dark">
+  <title>요즘 뭐가 재밌대? | 세대별 재미 트렌드</title>
+  <meta name="description" content="20대, 30대, 40대가 재미로 찾는 것을 영상과 체험 자료로 보는 일일 리포트">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main>
     <header>
-      <h1>세대별 관심사</h1>
+      <h1>요즘 뭐가 재밌대?</h1>
       <p id="date" class="muted">불러오는 중</p>
       <p id="notice" class="notice" hidden></p>
     </header>
     <div id="content" hidden>
-      <section aria-label="연령대별 1위"><div id="summary" class="summary"></div></section>
-      <section>
-        <div id="tabs" class="tabs" role="group" aria-label="연령대 선택"></div>
-        <div class="columns">
-          <div class="card"><h2>지금 뜨는 키워드</h2><p class="muted">그날 화제가 된 말 중 평소보다 많이 검색된 것</p><ol id="trends"></ol></div>
-          <div class="card"><h2>꾸준한 관심 주제</h2><p class="muted">돈, 일, 여가 등 정해 둔 주제의 순위</p><ol id="topics"></ol></div>
-        </div>
-      </section>
-      <section class="card">
-        <h2>세대 차이가 큰 주제</h2>
-        <p class="muted">1배는 보통 수준입니다. 오른쪽일수록 그 세대가 더 많이 찾습니다.</p>
-        <div id="legend" class="legend"></div>
-        <div id="gaps"></div>
-        <details><summary>표로 보기</summary><div id="gapTable"></div></details>
-      </section>
+      <div id="tabs" class="tabs" role="group" aria-label="연령대 선택"></div>
+      <div id="chips" class="chips" role="group" aria-label="분야 선택"></div>
+      <ol id="items" class="items"></ol>
       <section class="card">
         <h2>숫자 읽는 법</h2>
         <dl>
-          <dt>관심 점수</dt><dd>0~100점. 검색량 35%, 평소 대비 40%, 세대 선호 25%를 합친 순위용 점수입니다. 같은 목록 안에서만 비교하세요.</dd>
-          <dt>평소 대비</dt><dd>기준일 검색량을 지난 4주 같은 요일 평균과 비교한 값입니다. 2배면 평소의 두 배입니다.</dd>
-          <dt>세대 선호</dt><dd>최근 7일 동안 그 세대가 전체 연령보다 얼마나 더 찾았는지입니다. 정해 둔 주제들의 중간값이 1배입니다.</dd>
+          <dt>순서</dt><dd>그 세대의 검색량 35%, 최근 증가 35%, 세대 선호 30%를 합친 점수 순서입니다.</dd>
+          <dt>최근 1주</dt><dd>최근 7일의 하루 평균 검색량을 그 앞 3주와 비교한 값입니다. 2배면 두 배로 늘었다는 뜻입니다.</dd>
+          <dt>세대 선호</dt><dd>그 세대가 전체 연령보다 얼마나 더 찾았는지입니다. 이 페이지에 나온 것들의 중간값이 1배입니다.</dd>
+          <dt>쉬는 날</dt><dd>주말 검색량을 평일과 비교한 값입니다. 1배보다 크면 쉴 때 더 찾는다는 뜻입니다.</dd>
           <dt>연령 구간</dt><dd>20대는 19~29세, 30대는 30~39세, 40대는 40~49세입니다.</dd>
         </dl>
         <p class="muted">실제 검색 횟수가 아니라 상대적인 지수입니다. 검색량이 적은 키워드는 오차가 큽니다.</p>
       </section>
     </div>
-    <footer class="muted">자료: 네이버 데이터랩 검색어 트렌드를 바탕으로 직접 계산, Google Trends. 네이버 및 Google과 제휴 관계가 없는 개인 프로젝트입니다.</footer>
+    <footer class="muted">키워드, 설명, 체험 자료는 AI(Claude)가 웹 검색으로 고르고 만들었습니다. 틀린 내용이 있을 수 있으니 근거 링크를 함께 확인하세요. 수치는 네이버 데이터랩 검색어 트렌드를 바탕으로 직접 계산했습니다. 네이버, Google, Anthropic과 제휴 관계가 없는 개인 프로젝트입니다.</footer>
   </main>
   <div id="tip" role="status" hidden></div>
   <script type="module" src="app.js"></script>

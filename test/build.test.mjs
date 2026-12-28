@@ -2,37 +2,42 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadData, validate } from '../scripts/build.mjs';
 
-const row = { keyword: '영화', category: '여가', score: 59, surge: 1.2, preference: 1.6, trend: [0, 100], news: '', url: '' };
+const age = () => ({ score: 59, growth: 1.2, preference: 1.6, trend: [0, 100] });
 const sample = () => ({
-  version: 1,
+  version: 2,
   generatedAt: '2026-01-02T00:00:00.000Z',
   baseDate: '2026-01-01',
-  ages: ['20대', '30대', '40대'].map((age) => ({ age, trends: [], topics: [{ ...row }] })),
-  gaps: [{ keyword: '헬스', values: [2, 1, 0.8] }],
+  items: [
+    { keyword: '머랭롤', category: '먹거리', what: '무엇', why: '왜', evidenceUrl: 'https://example.com/', weekend: 1.4,
+      video: { id: 'c-hmSvuPQzM', title: '제목', channel: '채널' }, artifact: null, ages: [age(), null, age()] },
+    { keyword: '왁뿌볼', category: '취미·놀이', what: '무엇', why: '왜', evidenceUrl: '', weekend: null,
+      video: null, artifact: { title: '체험', html: '<p>hi</p>' }, ages: [age(), age(), age()] },
+  ],
 });
 
 test('accepts valid data and drops unknown fields', () => {
   const d = sample();
   d.extra = 1;
-  d.ages[0].topics[0].raw = 5;
+  d.items[0].raw = 5;
   const out = validate(d);
   assert.equal('extra' in out, false);
-  assert.equal('raw' in out.ages[0].topics[0], false);
+  assert.equal('raw' in out.items[0], false);
+  assert.equal(out.items[0].ages[1], null);
 });
 
 test('removes links that are not http or https', () => {
   const d = sample();
-  d.ages[0].topics[0].url = 'javascript:alert(1)';
-  assert.equal(validate(d).ages[0].topics[0].url, '');
+  d.items[0].evidenceUrl = 'javascript:alert(1)';
+  assert.equal(validate(d).items[0].evidenceUrl, '');
 });
 
 test('rejects data that would make an empty or broken page', () => {
-  const empty = sample();
-  empty.ages[1].topics = [];
-  assert.throws(() => validate(empty));
-  const nan = sample();
-  nan.ages[0].topics[0].surge = null;
-  assert.throws(() => validate(nan));
+  const change = (edit) => { const d = sample(); edit(d); return () => validate(d); };
+  assert.throws(change((d) => { d.items = []; }));
+  assert.throws(change((d) => { d.items[0].video = null; }));
+  assert.throws(change((d) => { d.items[0].video.id = 'x" onload="'; }));
+  assert.throws(change((d) => { d.items[1].artifact.html = 'x'.repeat(20001); }));
+  assert.throws(change((d) => { d.items[0].ages[0].growth = null; }));
   assert.throws(() => validate(null));
 });
 

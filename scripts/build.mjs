@@ -3,8 +3,6 @@
 import { cp, readFile, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
-const AGES = ['20대', '30대', '40대'];
-
 const text = (v, max) => {
   if (typeof v !== 'string') throw new Error('Expected text');
   return v.slice(0, max);
@@ -25,33 +23,42 @@ const link = (v) => {
     return '';
   }
 };
-const row = (r) => ({
-  keyword: text(r.keyword, 60),
-  category: text(r.category, 20),
-  score: number(r.score, 0, 100),
-  surge: number(r.surge, 0, 1e6),
-  preference: number(r.preference, 0, 1e6),
-  trend: list(r.trend, 28).map((n) => number(n, 0, 100)),
-  news: text(r.news ?? '', 200),
-  url: link(r.url),
-});
+const video = (v) => {
+  if (!v) return null;
+  if (!/^[\w-]{11}$/.test(v.id)) throw new Error('Bad video id');
+  return { id: v.id, title: text(v.title, 150), channel: text(v.channel, 80) };
+};
+const artifact = (v) => {
+  if (!v) return null;
+  // Cutting HTML would break it, so a value that is too long is an error.
+  if (typeof v.html !== 'string' || !v.html || v.html.length > 20000) throw new Error('Bad interactive material');
+  return { title: text(v.title, 100), html: v.html };
+};
+const age = (v) => v && {
+  score: number(v.score, 0, 100),
+  growth: number(v.growth, 0, 1e6),
+  preference: number(v.preference, 0, 1e6),
+  trend: list(v.trend, 28).map((n) => number(n, 0, 100)),
+};
 
 /** Keeps only known fields. Throws when the data cannot make a useful page. */
 export function validate(d) {
-  if (d?.version !== 1) throw new Error('Unknown data version');
+  if (d?.version !== 2) throw new Error('Unknown data version');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.baseDate)) throw new Error('Bad baseDate');
   if (Number.isNaN(Date.parse(d.generatedAt))) throw new Error('Bad generatedAt');
-  const ages = list(d.ages, 3).map((a, i) => {
-    if (a.age !== AGES[i]) throw new Error('Unexpected age group');
-    return { age: a.age, trends: list(a.trends, 10).map(row), topics: list(a.topics, 10).map(row) };
+  const items = list(d.items, 30).map((r) => {
+    const out = {
+      keyword: text(r.keyword, 60), category: text(r.category, 20), what: text(r.what, 300), why: text(r.why, 300),
+      evidenceUrl: link(r.evidenceUrl), video: video(r.video), artifact: artifact(r.artifact),
+      weekend: r.weekend === null ? null : number(r.weekend, 0, 1e6),
+      ages: list(r.ages, 3).map((v) => age(v) ?? null),
+    };
+    if (!out.video && !out.artifact) throw new Error('Item without a video or interactive material');
+    if (out.ages.length !== 3) throw new Error('Expected three age groups');
+    return out;
   });
-  if (ages.length !== 3 || ages.some((a) => !a.topics.length)) throw new Error('Age group without topics');
-  const gaps = list(d.gaps, 8).map((g) => {
-    const values = list(g.values, 3).map((n) => number(n, 0.001, 1e6));
-    if (values.length !== 3) throw new Error('Expected three values');
-    return { keyword: text(g.keyword, 60), values };
-  });
-  return { version: 1, generatedAt: d.generatedAt, baseDate: d.baseDate, ages, gaps };
+  if (!items.some((r) => r.ages.some(Boolean))) throw new Error('No items to show');
+  return { version: 2, generatedAt: d.generatedAt, baseDate: d.baseDate, items };
 }
 
 /** New data from n8n, or the data that is already on the site when only code changed. */

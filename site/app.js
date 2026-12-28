@@ -11,12 +11,13 @@ const svg = (tag, attrs = {}, content = '') => {
   return node;
 };
 const times = (n) => `${n >= 10 ? Math.round(n) : n.toFixed(1)}배`;
+const AGES = ['20대', '30대', '40대'];
 const color = (i) => `var(--a${i})`;
 
-function surgeText(n) {
-  if (n >= 1.1) return `평소의 ${times(n)} ▲`;
-  if (n <= 0.9) return `평소의 ${Math.round(n * 100)}% ▼`;
-  return '평소 수준';
+function growthText(n) {
+  if (n >= 1.1) return `최근 1주 ${times(n)} ▲`;
+  if (n <= 0.9) return `최근 1주 ${times(n)} ▼`;
+  return '최근 1주 비슷함';
 }
 
 function dayLabel(baseDate, daysAgo) {
@@ -76,95 +77,84 @@ function spark(row, i, baseDate) {
   return root;
 }
 
-function item(row, rank, i, baseDate, showCategory) {
-  const name = el('div', { className: 'name' }, row.keyword);
-  if (showCategory) name.append(el('small', {}, row.category));
-  const fill = el('div', { className: 'fill' });
-  fill.style.width = `${row.score}%`;
-  fill.style.setProperty('--c', color(i));
-  const main = el('div', {}, name,
-    el('div', { className: 'score' }, el('div', { className: 'track' }, fill), el('span', {}, `${row.score}점`)),
-    el('div', { className: 'facts' }, el('b', {}, surgeText(row.surge)), el('span', {}, `세대 선호 ${times(row.preference)}`)));
-  const li = el('li', {}, el('span', { className: 'rank' }, String(rank)), main, spark(row, i, baseDate));
-  if (row.news && row.url) {
-    li.append(el('a', { className: 'news', href: row.url, target: '_blank', rel: 'noopener noreferrer' }, row.news));
+// The interactive material is written by AI. It runs in a frame that cannot read this page or use the network.
+const FRAME_HEAD = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
+<style>:root{--ink:#191919;--muted:#666;--line:#e7e7e7;--surface:#fff;--accent:#c2410c}
+@media(prefers-color-scheme:dark){:root{--ink:#efefef;--muted:#9c9c9c;--line:#303030;--surface:#262626;--accent:#f59e6b}}
+*{box-sizing:border-box}body{margin:0;padding:12px;display:flow-root;color:var(--ink);font:16px/1.5 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all}</style>
+<script>addEventListener('DOMContentLoaded',()=>new ResizeObserver(()=>parent.postMessage({height:document.body.getBoundingClientRect().height},'*')).observe(document.body))</script></head><body>`;
+
+addEventListener('message', (e) => {
+  const frame = [...document.querySelectorAll('.play-area')].find((f) => f.contentWindow === e.source);
+  const height = Number(e.data?.height);
+  if (frame && height > 0) frame.style.height = `${Math.min(900, Math.max(160, Math.ceil(height) + 2))}px`;
+});
+
+function material(row) {
+  if (row.video) {
+    const { id, title, channel } = row.video;
+    const box = el('button', { type: 'button', className: 'video', ariaLabel: `영상 재생: ${title}` },
+      el('img', { src: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, alt: '', loading: 'lazy' }), el('span', { className: 'play' }, '▶'));
+    box.onclick = () => {
+      const player = el('div', { className: 'video' }, el('iframe', {
+        src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`, title, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', referrerPolicy: 'strict-origin-when-cross-origin',
+      }));
+      box.replaceWith(player);
+    };
+    return [box, el('a', { className: 'muted', href: `https://www.youtube.com/watch?v=${id}`, target: '_blank', rel: 'noopener noreferrer' }, `${title} · ${channel}`)];
   }
+  const frame = el('iframe', { className: 'play-area', title: `${row.keyword} 체험 자료: ${row.artifact.title}` });
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.loading = 'lazy';
+  frame.srcdoc = FRAME_HEAD + row.artifact.html;
+  return [frame];
+}
+
+function item(row, rank, i, baseDate) {
+  const age = row.ages[i];
+  const facts = el('div', { className: 'facts' }, el('b', {}, growthText(age.growth)), el('span', {}, `세대 선호 ${times(age.preference)}`));
+  if (row.weekend !== null) facts.append(el('span', {}, `쉬는 날 ${times(row.weekend)}`));
+  if (row.evidenceUrl) facts.append(el('a', { href: row.evidenceUrl, target: '_blank', rel: 'noopener noreferrer' }, '유행 근거'));
+  const li = el('li', { className: 'card item' },
+    el('div', { className: 'head' },
+      el('div', {}, el('span', { className: 'muted' }, row.category), el('h2', {}, el('span', {}, String(rank)), row.keyword)),
+      spark({ keyword: row.keyword, trend: age.trend }, i, baseDate)),
+    el('p', {}, row.what), el('p', { className: 'why' }, row.why), ...material(row), facts);
+  li.style.setProperty('--c', color(i));
   return li;
 }
 
-function gapChart(gaps, ages) {
-  const W = Math.max(280, Math.min(1000, $('gaps').clientWidth)), left = 92, right = 20, rowH = 40, top = 28;
-  const all = gaps.flatMap((g) => g.values);
-  const max = Math.max(2, ...all) * 1.08, min = Math.min(0.5, ...all) / 1.08;
-  const x = (v) => left + (Math.log(v / min) / Math.log(max / min)) * (W - left - right);
-  const H = top + gaps.length * rowH;
-  const root = svg('svg', { class: 'plot', viewBox: `0 0 ${W} ${H}`, height: H, role: 'group', 'aria-label': '세대별 선호 배수 비교. 같은 값이 아래 표에 있습니다.' });
-  for (const t of [0.25, 0.5, 1, 2, 4, 8].filter((v) => v >= min && v <= max)) {
-    root.append(svg('line', { x1: x(t), x2: x(t), y1: top - 4, y2: H, stroke: t === 1 ? 'var(--axis)' : 'var(--line)' }),
-      svg('text', { x: x(t), y: 14, 'text-anchor': 'middle' }, `${t}배`));
-  }
-  gaps.forEach((g, r) => {
-    const y = top + r * rowH + rowH / 2;
-    root.append(svg('text', { class: 'label', x: 0, y: y + 5 }, g.keyword),
-      svg('line', { x1: x(Math.min(...g.values)), x2: x(Math.max(...g.values)), y1: y, y2: y, stroke: 'var(--axis)', 'stroke-width': 2 }));
-    g.values.forEach((v, i) => root.append(svg('circle', { cx: x(v), cy: y, r: 6, fill: color(i), stroke: 'var(--surface)', 'stroke-width': 2 })));
-    // The whole row is one target, so close dots stay readable.
-    const hit = svg('rect', { x: 0, y: y - rowH / 2, width: W, height: rowH, fill: 'transparent', tabindex: 0, role: 'img',
-      'aria-label': `${g.keyword}: ${ages.map((a, i) => `${a} ${times(g.values[i])}`).join(', ')}` });
-    const show = () => {
-      const box = hit.getBoundingClientRect();
-      showTip(ages.map((a, i) => `${a} ${times(g.values[i])}`).join('  ·  '), box.left + box.width / 2, box.top + 4);
-    };
-    hit.addEventListener('pointermove', show);
-    hit.addEventListener('focus', show);
-    hit.addEventListener('pointerleave', hideTip);
-    hit.addEventListener('blur', hideTip);
-    root.append(hit);
-  });
-  return root;
-}
-
 function render(data) {
-  const ages = data.ages.map((a) => a.age);
   $('date').textContent = `${dayLabel(data.baseDate, 0)} 검색 기준 · ${new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(data.generatedAt))} 갱신`;
   if (Date.now() - Date.parse(data.generatedAt) > 36 * 3600e3) {
     $('notice').textContent = '하루 넘게 갱신되지 않았습니다. 아래는 마지막으로 받은 내용입니다.';
     $('notice').hidden = false;
   }
 
-  $('summary').replaceChildren(...data.ages.map((a, i) => {
-    const best = a.trends[0] ?? a.topics[0];
-    const dot = el('span', { className: 'dot' });
-    dot.style.setProperty('--c', color(i));
-    return el('div', { className: 'card' }, el('div', {}, dot, `${a.age} 1위`),
-      el('div', { className: 'word' }, best.keyword),
-      el('div', { className: 'muted' }, `${surgeText(best.surge)} · 세대 선호 ${times(best.preference)}`));
-  }));
-
-  const select = (i) => {
-    [...$('tabs').children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
-    const { trends, topics } = data.ages[i];
-    $('trends').replaceChildren(...(trends.length
-      ? trends.map((r, k) => item(r, k + 1, i, data.baseDate, false))
-      : [el('li', { className: 'empty' }, '이 날짜에는 평소보다 검색이 늘어난 급상승 키워드가 없습니다.')]));
-    $('topics').replaceChildren(...topics.map((r, k) => item(r, k + 1, i, data.baseDate, true)));
+  let age = 0;
+  let category = '전체';
+  const buttons = (names, isOn, pick) => names.map((name, k) => {
+    const b = el('button', { type: 'button', onclick: () => { pick(name, k); draw(); } }, name);
+    b.setAttribute('aria-pressed', String(isOn(name, k)));
+    return b;
+  });
+  const draw = () => {
+    const ranked = data.items.filter((r) => r.ages[age]).sort((a, b) => b.ages[age].score - a.ages[age].score);
+    const categories = ['전체', ...new Set(ranked.map((r) => r.category))];
+    if (!categories.includes(category)) category = '전체';
+    const focused = document.activeElement?.closest('.tabs, .chips') ? document.activeElement.textContent : null;
+    $('tabs').replaceChildren(...buttons(AGES, (_, k) => k === age, (_, k) => { age = k; }));
+    $('chips').replaceChildren(...buttons(categories, (name) => name === category, (name) => { category = name; }));
+    if (focused) [...document.querySelectorAll('.tabs button, .chips button')].find((b) => b.textContent === focused)?.focus();
+    const cards = ranked.map((r, k) => [r, k + 1]).filter(([r]) => category === '전체' || r.category === category);
+    $('items').replaceChildren(...(cards.length
+      ? cards.map(([r, rank]) => item(r, rank, age, data.baseDate))
+      : [el('li', { className: 'empty' }, '이 세대에서 검색이 확인된 것이 없습니다.')]));
   };
-  $('tabs').replaceChildren(...ages.map((a, i) => el('button', { type: 'button', onclick: () => select(i) }, a)));
-
-  $('legend').replaceChildren(...ages.map((a, i) => {
-    const dot = el('span', { className: 'dot' });
-    dot.style.setProperty('--c', color(i));
-    return el('span', {}, dot, a);
-  }));
-  const head = el('tr', {}, ...['주제', ...ages].map((t) => el('th', { scope: 'col' }, t)));
-  $('gapTable').replaceChildren(el('table', {}, el('thead', {}, head),
-    el('tbody', {}, ...data.gaps.map((g) => el('tr', {}, el('td', {}, g.keyword), ...g.values.map((v) => el('td', {}, times(v))))))));
-
   $('content').hidden = false;
-  select(0);
-  const draw = () => $('gaps').replaceChildren(gapChart(data.gaps, ages));
   draw();
-  addEventListener('resize', draw);
 }
 
 try {
