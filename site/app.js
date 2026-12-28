@@ -146,7 +146,7 @@ function render(data) {
     const { trends, topics } = data.ages[i];
     $('trends').replaceChildren(...(trends.length
       ? trends.map((r, k) => item(r, k + 1, i, data.baseDate, false))
-      : [el('li', { className: 'empty' }, '이 날짜에 수집된 급상승 키워드가 없습니다.')]));
+      : [el('li', { className: 'empty' }, '이 날짜에는 평소보다 검색이 늘어난 급상승 키워드가 없습니다.')]));
     $('topics').replaceChildren(...topics.map((r, k) => item(r, k + 1, i, data.baseDate, true)));
   };
   $('tabs').replaceChildren(...ages.map((a, i) => el('button', { type: 'button', onclick: () => select(i) }, a)));
