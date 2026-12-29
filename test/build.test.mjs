@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { loadData, validate } from '../scripts/build.mjs';
 
 const age = () => ({ score: 59, growth: 1.2, preference: 1.6, trend: [0, 100] });
@@ -42,7 +43,7 @@ test('rejects data that would make an empty or broken page', () => {
 });
 
 test('uses sent data before the published data', async () => {
-  const out = await loadData({ inputs: { data: JSON.stringify(sample()) } }, 'x/', () => assert.fail('must not fetch'));
+  const out = await loadData({ inputs: { data: gzipSync(JSON.stringify(sample())).toString('base64') } }, 'x/', () => assert.fail('must not fetch'));
   assert.equal(out.baseDate, '2026-01-01');
 });
 

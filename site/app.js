@@ -112,6 +112,12 @@ function material(row) {
   return [frame];
 }
 
+// An item has numbers only for the age groups that have it in their own top 10.
+function sharedWith(row, i) {
+  const others = AGES.filter((_, k) => k !== i && row.ages[k]);
+  return others.length ? `${others.join('·')}도 함께` : `${AGES[i]}만`;
+}
+
 function item(row, rank, i, baseDate) {
   const age = row.ages[i];
   const facts = el('div', { className: 'facts' }, el('b', {}, growthText(age.growth)), el('span', {}, `세대 선호 ${times(age.preference)}`));
@@ -119,7 +125,7 @@ function item(row, rank, i, baseDate) {
   if (row.evidenceUrl) facts.append(el('a', { href: row.evidenceUrl, target: '_blank', rel: 'noopener noreferrer' }, '유행 근거'));
   const li = el('li', { className: 'card item' },
     el('div', { className: 'head' },
-      el('div', {}, el('span', { className: 'muted' }, row.category), el('h2', {}, el('span', {}, String(rank)), row.keyword)),
+      el('div', {}, el('span', { className: 'muted' }, `${row.category} · ${sharedWith(row, i)}`), el('h2', {}, el('span', {}, String(rank)), row.keyword)),
       spark({ keyword: row.keyword, trend: age.trend }, i, baseDate)),
     el('p', {}, row.what), el('p', { className: 'why' }, row.why), ...material(row), facts);
   li.style.setProperty('--c', color(i));

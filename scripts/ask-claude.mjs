@@ -1,6 +1,6 @@
 // Asks the Claude Code program on this PC, with its own login, and prints one JSON object.
 // n8n runs this from an Execute Command node:
-//   node ask-claude.mjs find    <base64 JSON: { today, hints, recent }>
+//   node ask-claude.mjs find    <base64 JSON: { age, today, hints, recent }>
 //   node ask-claude.mjs explain <base64 JSON: { keyword, category, what, why }>
 // The input is base64, so that text from the internet cannot become part of a shell command.
 import { spawn } from 'node:child_process';
@@ -25,16 +25,17 @@ const TASKS = {
         }),
       },
     }),
-    prompt: ({ today, hints = [], recent = [] }) => `오늘은 ${today}입니다. 요즘 한국에서 사람들이 순수하게 재미와 즐거움을 위해 찾는 것을 웹 검색으로 찾으세요.
+    prompt: ({ age, today, hints = [], recent = [] }) => `오늘은 ${today}입니다. 요즘 한국의 ${age}가 순수하게 재미와 즐거움을 위해 찾는 것을 웹 검색으로 찾으세요.
 
-분야는 ${CATEGORIES.join(', ')}이고 분야마다 2개씩 고르세요.
+분야는 ${CATEGORIES.join(', ')}입니다. 모두 14개를 고르고, 한 분야에서 3개를 넘기지 마세요.
 
 고르는 기준
-- "두쫀쿠", "한정선"처럼 고유한 이름만 씁니다. "디저트", "영화", "보드게임" 같은 넓은 말은 쓰지 않습니다.
+- "두쫀쿠", "한정선"처럼 고유한 이름만 씁니다. "디저트", "영화", "보드게임" 같은 넓은 말은 쓰지 않습니다. 가수나 배우는 이름만 쓰지 말고 지금 화제인 노래, 공연, 작품의 이름을 씁니다.
 - 최근 30일 안에 한국에서 유행한다는 근거를 검색 결과에서 확인한 것만 씁니다. evidenceUrl과 evidenceDate(YYYY-MM-DD)에 그 근거를 적습니다. 근거가 없으면 그 분야는 비워 둡니다.
-- 뉴스, 정치, 돈, 재테크, 행정, 건강 정보, 자기계발, 연예인의 사건과 사생활은 뺍니다.
-- 20대, 30대, 40대가 각각 좋아할 만한 것이 고루 들어가게 합니다.
-- 최근에 이미 고른 것 중 아직 유행하는 것은 다시 골라도 됩니다. 다만 새로 뜬 것을 먼저 찾습니다.
+- 뉴스, 정치, 돈, 재테크, 행정, 건강 정보, 자기계발, 연예인의 사건과 사생활은 뺍니다. 자살, 폭력 피해, 실제 사고처럼 무거운 일을 중심에 둔 작품도 뺍니다.
+- ${age}의 목록입니다. 온 국민이 아는 유행을 모으지 말고 ${age}가 다른 세대보다 더 즐기는 것을 먼저 찾습니다. 검색할 때 "${age}"를 넣고, ${age}가 모이는 커뮤니티, 팬층, 소비 자료를 살펴보세요. 10개 이상은 ${age}에서 특히 인기 있는 것이어야 합니다. 나머지는 다른 세대와 함께 즐기는 것이어도 됩니다.
+- 나이에 대한 고정관념으로 짐작하지 않습니다. ${age}가 즐긴다는 단서를 검색 결과에서 확인합니다.
+- 최근에 이미 고른 것 중 아직 유행하는 것은 다시 골라도 됩니다. 이때 keyword는 아래 목록의 이름을 그대로 씁니다. 다만 새로 뜬 것을 먼저 찾습니다.
 
 적는 방법
 - what: 처음 듣는 사람도 이해할 수 있는 쉬운 한국어 한 문장. 무엇인지 적습니다.
@@ -68,7 +69,7 @@ ${JSON.stringify({ keyword, category, what, why })}
 };
 
 const [task, encoded] = process.argv.slice(2);
-if (!TASKS[task] || !encoded) throw new Error('Usage: ask-claude.mjs find|explain <base64 JSON>');
+if (!Object.hasOwn(TASKS, task) || !encoded) throw new Error('Usage: ask-claude.mjs find|explain <base64 JSON>');
 const input = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
 
 // An API key would be used before the login of the plan, so it is not passed on.

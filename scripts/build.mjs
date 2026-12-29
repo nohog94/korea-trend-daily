@@ -2,6 +2,7 @@
 // Data is never committed and never printed to the public log.
 import { cp, readFile, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 
 const text = (v, max) => {
   if (typeof v !== 'string') throw new Error('Expected text');
@@ -61,10 +62,13 @@ export function validate(d) {
   return { version: 2, generatedAt: d.generatedAt, baseDate: d.baseDate, items };
 }
 
+/** n8n sends gzip as base64, because GitHub limits the input to 65,535 characters. */
+const unpack = (sent) => gunzipSync(Buffer.from(sent, 'base64'), { maxOutputLength: 2_000_000 }).toString('utf8');
+
 /** New data from n8n, or the data that is already on the site when only code changed. */
 export async function loadData(event, siteUrl, fetcher = fetch) {
   const sent = event?.inputs?.data;
-  if (sent) return validate(JSON.parse(sent));
+  if (sent) return validate(JSON.parse(unpack(sent)));
   const res = await fetcher(`${siteUrl}data.json?t=${Date.now()}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Cannot read the current data: HTTP ${res.status}`);
