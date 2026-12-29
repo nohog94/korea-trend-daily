@@ -36,6 +36,7 @@ const artifact = (v) => {
   return { title: text(v.title, 100), html: v.html };
 };
 const age = (v) => v && {
+  hot: v.hot !== false, // false: only good enough to fill the top 10 of its category
   score: number(v.score, 0, 100),
   growth: number(v.growth, 0, 1e6),
   preference: number(v.preference, 0, 1e6),
@@ -47,7 +48,7 @@ export function validate(d) {
   if (d?.version !== 2) throw new Error('Unknown data version');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.baseDate)) throw new Error('Bad baseDate');
   if (Number.isNaN(Date.parse(d.generatedAt))) throw new Error('Bad generatedAt');
-  const items = list(d.items, 30).map((r) => {
+  const items = list(d.items, 240).map((r) => {
     const out = {
       keyword: text(r.keyword, 60), category: text(r.category, 20), what: text(r.what, 300), why: text(r.why, 300),
       evidenceUrl: link(r.evidenceUrl), video: video(r.video), artifact: artifact(r.artifact),

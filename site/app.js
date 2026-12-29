@@ -12,6 +12,8 @@ const svg = (tag, attrs = {}, content = '') => {
 };
 const times = (n) => `${n >= 10 ? Math.round(n) : n.toFixed(1)}배`;
 const AGES = ['20대', '30대', '40대'];
+const CATEGORIES = ['먹거리', '취미·놀이', '볼거리', '음악', '게임', '스포츠', '밈·캐릭터', '가볼 곳'];
+const ALL = '전체';
 const color = (i) => `var(--a${i})`;
 
 function growthText(n) {
@@ -112,20 +114,26 @@ function material(row) {
   return [frame];
 }
 
-// An item has numbers only for the age groups that have it in their own top 10.
-function sharedWith(row, i) {
-  const others = AGES.filter((_, k) => k !== i && row.ages[k]);
+/** The top 10 of one age group. The list of all categories takes only hot items; a category also uses the others to fill 10. */
+function topTen(items, i, category) {
+  return items.filter((r) => r.ages[i] && (category === ALL ? r.ages[i].hot : r.category === category))
+    .sort((a, b) => b.ages[i].hot - a.ages[i].hot || b.ages[i].score - a.ages[i].score)
+    .slice(0, 10);
+}
+
+function sharedWith(row, items, i, category) {
+  const others = AGES.filter((_, k) => k !== i && topTen(items, k, category).includes(row));
   return others.length ? `${others.join('·')}도 함께` : `${AGES[i]}만`;
 }
 
-function item(row, rank, i, baseDate) {
+function item(row, rank, i, shared, baseDate) {
   const age = row.ages[i];
   const facts = el('div', { className: 'facts' }, el('b', {}, growthText(age.growth)), el('span', {}, `세대 선호 ${times(age.preference)}`));
   if (row.weekend !== null) facts.append(el('span', {}, `쉬는 날 ${times(row.weekend)}`));
   if (row.evidenceUrl) facts.append(el('a', { href: row.evidenceUrl, target: '_blank', rel: 'noopener noreferrer' }, '유행 근거'));
   const li = el('li', { className: 'card item' },
     el('div', { className: 'head' },
-      el('div', {}, el('span', { className: 'muted' }, `${row.category} · ${sharedWith(row, i)}`), el('h2', {}, el('span', {}, String(rank)), row.keyword)),
+      el('div', {}, el('span', { className: 'muted' }, `${row.category} · ${shared}`), el('h2', {}, el('span', {}, String(rank)), row.keyword)),
       spark({ keyword: row.keyword, trend: age.trend }, i, baseDate)),
     el('p', {}, row.what), el('p', { className: 'why' }, row.why), ...material(row), facts);
   li.style.setProperty('--c', color(i));
@@ -140,23 +148,22 @@ function render(data) {
   }
 
   let age = 0;
-  let category = '전체';
+  let category = ALL;
   const buttons = (names, isOn, pick) => names.map((name, k) => {
     const b = el('button', { type: 'button', onclick: () => { pick(name, k); draw(); } }, name);
     b.setAttribute('aria-pressed', String(isOn(name, k)));
     return b;
   });
   const draw = () => {
-    const ranked = data.items.filter((r) => r.ages[age]).sort((a, b) => b.ages[age].score - a.ages[age].score);
-    const categories = ['전체', ...new Set(ranked.map((r) => r.category))];
-    if (!categories.includes(category)) category = '전체';
+    const categories = [ALL, ...CATEGORIES.filter((name) => topTen(data.items, age, name).length)];
+    if (!categories.includes(category)) category = ALL;
     const focused = document.activeElement?.closest('.tabs, .chips') ? document.activeElement.textContent : null;
     $('tabs').replaceChildren(...buttons(AGES, (_, k) => k === age, (_, k) => { age = k; }));
     $('chips').replaceChildren(...buttons(categories, (name) => name === category, (name) => { category = name; }));
     if (focused) [...document.querySelectorAll('.tabs button, .chips button')].find((b) => b.textContent === focused)?.focus();
-    const cards = ranked.map((r, k) => [r, k + 1]).filter(([r]) => category === '전체' || r.category === category);
+    const cards = topTen(data.items, age, category);
     $('items').replaceChildren(...(cards.length
-      ? cards.map(([r, rank]) => item(r, rank, age, data.baseDate))
+      ? cards.map((r, k) => item(r, k + 1, age, sharedWith(r, data.items, age, category), data.baseDate))
       : [el('li', { className: 'empty' }, '이 세대에서 검색이 확인된 것이 없습니다.')]));
   };
   $('content').hidden = false;

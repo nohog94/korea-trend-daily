@@ -26,6 +26,14 @@ test('accepts valid data and drops unknown fields', () => {
   assert.equal(out.items[0].ages[1], null);
 });
 
+test('keeps the mark that separates hot items from items that only fill a category', () => {
+  const d = sample();
+  d.items[0].ages[0].hot = false;
+  const [first, second] = validate(d).items;
+  assert.equal(first.ages[0].hot, false);
+  assert.equal(second.ages[0].hot, true);
+});
+
 test('removes links that are not http or https', () => {
   const d = sample();
   d.items[0].evidenceUrl = 'javascript:alert(1)';
